@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Infografía Completa - Triggers SQL</title>
+
+<style>
+    body{
+        font-family: "Segoe UI", sans-serif;
+        margin:0;
+        padding:0;
+        background:#eef1ff;
+        color:#333;
+        line-height:1.6;
+    }
+
+    /* Portada */
+    .cover{
+        background: linear-gradient(135deg, #364fc7, #4c6ef5);
+        color:white;
+        text-align:center;
+        padding:60px 20px;
+        border-bottom:10px solid #1c2c8c;
+    }
+
+    .cover h1{
+        margin:0;
+        font-size:48px;
+        font-weight:800;
+    }
+
+    .cover h2{
+        margin-top:10px;
+        font-size:30px;
+        font-weight:600;
+    }
+
+    .cover .subinfo{
+        margin-top:35px;
+        font-size:20px;
+        line-height:1.4;
+    }
+
+    .cover .students{
+        margin-top:20px;
+        font-size:18px;
+    }
+
+    .header{
+        background: #4c6ef5;
+        color:white;
+        text-align:center;
+        padding:30px 20px;
+    }
+
+    .header h1{
+        margin:0;
+        font-size:40px;
+        font-weight:800;
+    }
+
+    .header p{
+        font-size:20px;
+        margin-top:10px;
+    }
+
+    .container{
+        width:90%;
+        max-width:1100px;
+        margin:auto;
+        padding:40px 0;
+    }
+
+    .section{
+        background:white;
+        padding:25px;
+        margin-bottom:30px;
+        border-radius:15px;
+        box-shadow:0 4px 12px rgba(0,0,100,0.15);
+        border-left:10px solid #4c6ef5;
+    }
+
+    .section h2{
+        margin-top:0;
+        color:#4c6ef5;
+        font-size:30px;
+    }
+
+    pre{
+        background:#1e1e1e;
+        color:#fff;
+        padding:15px;
+        border-radius:10px;
+        overflow-x:auto;
+        font-size:14px;
+    }
+
+    .sub{
+        color:#364fc7;
+        font-size:20px;
+        margin-top:10px;
+        margin-bottom:5px;
+        font-weight:700;
+    }
+
+    ul{
+        padding-left:25px;
+    }
+
+    .example{
+        background:#e7f5ff;
+        padding:12px;
+        border-left:5px solid #228be6;
+        margin-top:10px;
+        border-radius:8px;
+    }
+
+    .footer{
+        text-align:center;
+        padding:25px;
+        color:#666;
+        font-size:14px;
+        margin-top:40px;
+    }
+</style>
+</head>
+<body>
+
+<!-- PORTADA -->
+<div class="cover">
+    <h1>Modelado de Bases de Datos</h1>
+    <h2>Infografía del Proyecto – Triggers SQL</h2>
+
+    <div class="subinfo">
+        <b>Docente:</b><br>
+        Ing. Hugo Espetia Huamanga
+    </div>
+
+    <div class="students">
+        <b>Alumnos:</b><br>
+        - Cusihuaman Concha Danny Sebastian (100%)<br>
+        - Ninancuro Carcamo Diego (100%)<br>
+        - Quispe Champi Karin Rubina (100%) (S.M)
+    </div>
+</div>
+
+<!-- TITULO SECUNDARIO -->
+<div class="header">
+    <h1>Northwind & Pubs — Implementación, Explicación y Ejemplos</h1>
+    <p>10 Triggers completados + explicación paso a paso + código incluido</p>
+</div>
+
+<div class="container">
+
+<!-- ---------- TRIGGERS NORTHWIND ---------- -->
+<div class="section">
+    <h2>🟦 TRIGGERS PARA NORTHWIND (5)</h2>
+
+    <!-- Trigger 1 -->
+    <div>
+        <div class="sub">1️⃣ Registro de cambios en precios</div>
+        <p><b>Evento:</b> AFTER UPDATE</p>
+        <p>Registra cada modificación de precio en la tabla <b>ProductAudit</b>.</p>
+
+        <div class="example">
+            <b>Ejemplo:</b>  
+            Precio de "Chai" cambia de 18 → 20 → Se registra automáticamente.
+        </div>
+
+<pre>
+CREATE TRIGGER trg_Products_UpdateLog
+ON Products
+AFTER UPDATE
+AS
+BEGIN
+    INSERT INTO ProductAudit(ProductID, OldPrice, NewPrice, ChangeDate)
+    SELECT
+        d.ProductID,
+        d.UnitPrice,
+        i.UnitPrice,
+        GETDATE()
+    FROM deleted d
+    INNER JOIN inserted i ON d.ProductID = i.ProductID;
+END;
+</pre>
+    </div>
+
+    <!-- Trigger 2 -->
+    <div>
+        <div class="sub">2️⃣ Evitar precios negativos</div>
+        <p>Impide ingreso de productos con precio menor a 0.</p>
+
+<pre>
+CREATE TRIGGER trg_Products_NoNegativePrice
+ON Products
+FOR INSERT, UPDATE
+AS
+BEGIN
+    IF EXISTS (SELECT * FROM inserted WHERE UnitPrice < 0)
+    BEGIN
+        RAISERROR ('El precio no puede ser negativo.', 16, 1);
+        ROLLBACK TRANSACTION;
+    END
+END;
+</pre>
+    </div>
+
+    <!-- Trigger 3 -->
+    <div>
+        <div class="sub">3️⃣ Actualizar stock automáticamente</div>
+        <p>Resta del inventario la cantidad vendida al agregar un detalle de pedido.</p>
+
+<pre>
+CREATE TRIGGER trg_OrderDetails_UpdateStock
+ON [Order Details]
+AFTER INSERT
+AS
+BEGIN
+    UPDATE Products
+    SET UnitsInStock = UnitsInStock - i.Quantity
+    FROM inserted i
+    WHERE Products.ProductID = i.ProductID;
+END;
+</pre>
+    </div>
+
+    <!-- Trigger 4 -->
+    <div>
+        <div class="sub">4️⃣ Evitar eliminar clientes con pedidos</div>
+        <p>Protege integridad: no permite borrar clientes que tengan pedidos.</p>
+
+<pre>
+CREATE TRIGGER trg_Customers_NoDeleteWithOrders
+ON Customers
+INSTEAD OF DELETE
+AS
+BEGIN
+    IF EXISTS (
+        SELECT * FROM deleted d
+        JOIN Orders o ON d.CustomerID = o.CustomerID
+    )
+    BEGIN
+        RAISERROR ('No se puede eliminar un cliente con pedidos registrados.', 16, 1);
+        RETURN;
+    END;
+
+    DELETE FROM Customers
+    WHERE CustomerID IN (SELECT CustomerID FROM deleted);
+END;
+</pre>
+    </div>
+
+    <!-- Trigger 5 -->
+    <div>
+        <div class="sub">5️⃣ Auditoría de creación de pedidos</div>
+        <p>Registra usuario y fecha cuando se inserta un pedido nuevo.</p>
+
+<pre>
+CREATE TRIGGER trg_Orders_CreateAudit
+ON Orders
+AFTER INSERT
+AS
+BEGIN
+    INSERT INTO OrdersAudit(OrderID, CreatedDate, CreatedBy)
+    SELECT 
+        i.OrderID,
+        GETDATE(),
+        SYSTEM_USER
+    FROM inserted i;
+END;
+</pre>
+    </div>
+</div>
+
+<!-- ---------- TRIGGERS PUBS ---------- -->
+<div class="section">
+    <h2>🟨 TRIGGERS PARA PUBS (5)</h2>
+
+    <!-- Trigger 6 -->
+    <div>
+        <div class="sub">6️⃣ Evitar autores sin nombre o apellido</div>
+
+<pre>
+CREATE TRIGGER trg_Authors_NoEmptyName
+ON Authors
+FOR INSERT, UPDATE
+AS
+BEGIN
+    IF EXISTS (SELECT * FROM inserted WHERE au_fname = '' OR au_lname = '')
+    BEGIN
+        RAISERROR ('El autor debe tener nombre y apellido.', 16, 1);
+        ROLLBACK TRANSACTION;
+    END
+END;
+</pre>
+    </div>
+
+    <!-- Trigger 7 -->
+    <div>
+        <div class="sub">7️⃣ Auditoría de cambios en precio de libros</div>
+
+<pre>
+CREATE TRIGGER trg_Titles_PriceLog
+ON Titles
+AFTER UPDATE
+AS
+BEGIN
+    INSERT INTO TitlesPriceAudit(TitleID, OldPrice, NewPrice, ChangeDate)
+    SELECT 
+        d.title_id,
+        d.price,
+        i.price,
+        GETDATE()
+    FROM deleted d
+    INNER JOIN inserted i
+        ON d.title_id = i.title_id;
+END;
+</pre>
+    </div>
+
+    <!-- Trigger 8 -->
+    <div>
+        <div class="sub">8️⃣ Evitar eliminar editoriales con libros asociados</div>
+
+<pre>
+CREATE TRIGGER trg_Publishers_NoDeleteWithTitles
+ON Publishers
+INSTEAD OF DELETE
+AS
+BEGIN
+    IF EXISTS (
+        SELECT * FROM deleted d
+        JOIN Titles t ON d.pub_id = t.pub_id
+    )
+    BEGIN
+        RAISERROR ('No se puede eliminar la editorial porque tiene libros registrados.', 16, 1);
+        RETURN;
+    END;
+
+    DELETE FROM Publishers
+    WHERE pub_id IN (SELECT pub_id FROM deleted);
+END;
+</pre>
+    </div>
+
+    <!-- Trigger 9 -->
+    <div>
+        <div class="sub">9️⃣ Actualizar ventas acumuladas (ytd_sales)</div>
+
+<pre>
+CREATE TRIGGER trg_Sales_UpdateQty
+ON Sales
+AFTER INSERT
+AS
+BEGIN
+    UPDATE Titles
+    SET ytd_sales = ISNULL(ytd_sales, 0) + i.qty
+    FROM inserted i
+    WHERE Titles.title_id = i.title_id;
+END;
+</pre>
+    </div>
+
+    <!-- Trigger 10 -->
+    <div>
+        <div class="sub">🔟 Registrar cada venta en auditoría</div>
+
+<pre>
+CREATE TRIGGER trg_Sales_LogInsert
+ON Sales
+AFTER INSERT
+AS
+BEGIN
+    INSERT INTO SalesAudit(SaleID, TitleID, Qty, SaleDate)
+    SELECT 
+        i.ord_num,
+        i.title_id,
+        i.qty,
+        GETDATE()
+    FROM inserted i;
+END;
+</pre>
+    </div>
+
+</div>
+
+<div class="footer">
+    © 2025 — Infografía Completa del Proyecto de Triggers — Cusihuaman | Ninancuro | Quispe
+</div>
+
+</body>
+</html>
